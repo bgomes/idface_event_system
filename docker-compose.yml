@@ -1,0 +1,41 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: event
+      POSTGRES_PASSWORD: event
+      POSTGRES_DB: eventdb
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  api:
+    build: ./local_api
+    environment:
+      DATABASE_URL: postgresql+psycopg://event:event@db:5432/eventdb
+      CLOUD_INGEST_URL: ${CLOUD_INGEST_URL}
+      CLOUD_API_KEY: ${CLOUD_API_KEY}
+      IDFACE_LOGIN: ${IDFACE_LOGIN:-admin}
+      IDFACE_PASSWORD: ${IDFACE_PASSWORD:-admin}
+    ports:
+      - "8000:8000"
+    depends_on:
+      - db
+    volumes:
+      - ./data:/data
+
+  worker:
+    build: ./local_api
+    command: ["python", "-m", "app.worker_outbox"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://event:event@db:5432/eventdb
+      CLOUD_INGEST_URL: ${CLOUD_INGEST_URL}
+      CLOUD_API_KEY: ${CLOUD_API_KEY}
+    depends_on:
+      - db
+    volumes:
+      - ./data:/data
+
+volumes:
+  pgdata:
